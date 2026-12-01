@@ -140,6 +140,9 @@ button,select,input,textarea{font:inherit;color:inherit}
 .mvb{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:5px 12px;font-size:.84rem;font-weight:600;cursor:pointer}
 .mvb:hover{border-color:var(--gold)}
 .mvb.next{background:var(--gold);border-color:var(--gold);color:#0e1f3d}
+.mvmes{margin-left:auto;display:flex;align-items:center;gap:6px;font-size:.78rem;color:var(--muted);font-weight:600}
+.mvmes select{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:5px 10px;font-size:.84rem;font-weight:600;color:var(--ink,#14213a)}
+.mvmes.tro select{border-color:var(--gold);background:#fbf3dd}
 .mvb.no{color:var(--warn)}
 .mvb:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:max(16px,env(safe-area-inset-bottom,0px));background:var(--navy);color:#f4efe3;border:1px solid var(--gold);border-radius:10px;padding:10px 14px;display:flex;gap:12px;align-items:center;z-index:20;max-width:calc(100% - 32px);font-size:.9rem}
@@ -507,6 +510,9 @@ button,select,input,textarea{font:inherit;color:inherit}
   if(window.CMES) CMES.on(function(m){ if(m===S.mes) return; S.mes=m; S.open=null; if(S.all.length) fillMeses(); render(); });
   function cadKey(p){ return String(p.criadoEm||(p.datas&&p.datas.enviada)||p.sincronizadoEm||"9999").slice(0,10); }
   try{ var _o=localStorage.getItem("esteira-ord"); if(_o&&$("ord").querySelector('option[value="'+_o+'"]')) $("ord").value=_o; }catch(e){}
+  document.addEventListener("change",function(ev){ var t=ev.target; if(!t||!t.getAttribute||!t.getAttribute("data-mesconta")||!S.db) return;
+    var id=t.getAttribute("data-mesconta"), cad=t.getAttribute("data-cad"), v=t.value===cad?"":t.value, p=S.all.filter(function(x){return x._id===id})[0];
+    S.db.collection("propostas").doc(id).update({mesConta:v,atualizadoEm:today}).then(function(){ $("toastTxt").textContent=(p?p.cliente:"Venda")+": conta em "+MESES[+t.value.slice(5,7)-1]+"/"+t.value.slice(0,4)+"."; $("toast").hidden=false; undo=null; clearTimeout(tt); tt=setTimeout(hideToast,5000); },function(){ $("toastTxt").textContent="Não consegui trocar o mês. Tente de novo."; $("toast").hidden=false; }); });
   $("q").addEventListener("input",render); $("ord").addEventListener("change",function(){ try{localStorage.setItem("esteira-ord",this.value)}catch(e){} render(); });
   $("list").addEventListener("input",function(ev){ var el=ev.target.closest("[data-e]"); if(!el) return; S.ed=S.ed||{}; var id=el.getAttribute("data-id"); (S.ed[id]=S.ed[id]||{})[el.getAttribute("data-e")]=el.value; });
   $("list").addEventListener("change",function(ev){ var el=ev.target.closest("select[data-e]"); if(!el) return; S.ed=S.ed||{}; var id=el.getAttribute("data-id"); (S.ed[id]=S.ed[id]||{})[el.getAttribute("data-e")]=el.value; });
@@ -524,7 +530,12 @@ button,select,input,textarea{font:inherit;color:inherit}
     var b=ETAPAS.filter(function(e){return e.id!==p.etapa&&e.id!=="rascunho"}).map(function(e){
       return '<button class="mvb'+(e.id===nx?" next":"")+(e.id==="recusada"?" no":"")+'" type="button" data-mv="'+esc(p._id)+'" data-to="'+e.id+'">'+(e.id===nx?e.l+" ›":e.l)+'</button>';
     }).join("");
-    return '<div class="mv" role="group" aria-label="Mover '+esc(p.cliente)+' para"><span class="lbl">Mover para</span>'+b+'</div>';
+    // 01/12/2026: mês em que a venda conta, direto no cartão
+    var cad=((p.datas&&p.datas.enviada)||p.criadoEm||today).slice(0,7), cur=/^\d{4}-\d{2}$/.test(p.mesConta||"")?p.mesConta:cad, opts=[];
+    var y=+cad.slice(0,4), m=+cad.slice(5,7)-2; for(var i=0;i<6;i++){ var mm=m+i, yy=y; while(mm<1){mm+=12;yy--;} while(mm>12){mm-=12;yy++;} var k=yy+"-"+(mm<10?"0":"")+mm; opts.push(k); }
+    if(opts.indexOf(cur)<0) opts.push(cur);
+    var sel='<label class="mvmes'+(cur!==cad?' tro':'')+'">Conta em<select data-mesconta="'+esc(p._id)+'" data-cad="'+cad+'" aria-label="Mês em que a venda de '+esc(p.cliente)+' conta">'+opts.map(function(k){ return '<option value="'+k+'"'+(k===cur?' selected':'')+'>'+MESES[+k.slice(5,7)-1]+'/'+k.slice(0,4)+(k===cad?' (cadastro)':'')+'</option>'; }).join("")+'</select></label>';
+    return '<div class="mv" role="group" aria-label="Mover '+esc(p.cliente)+' para"><span class="lbl">Mover para</span>'+b+sel+'</div>';
   }
   var undo=null, tt=null;
   function moveTo(id,et,quiet){
