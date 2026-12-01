@@ -70,7 +70,7 @@ window.__C={use:function(n){return pc.use(n).then(function(ns){return ns&&n==="d
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700&family=Figtree:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
-/* Layout: pós-venda — resumo no topo, abas (Próximos 30 dias, Indicações), cartões de lembrete com mensagem pronta */
+/* Layout: pós-venda — resumo no topo, abas (Vigência, 30 dias, Indicação, Aniversário), cartões de lembrete com mensagem pronta */
 :root{
   --navy:#0e2a52; --gold:#b08a3e; --gold-soft:#f3ead6;
   --bg:#f7f4ec; --surface:#fffdf8; --line:#e5dfd0; --fg:#0e1f3d; --muted:#5d6579;
@@ -211,18 +211,21 @@ details.box[open] summary{margin-bottom:10px}
     bday:"Feliz aniversário, {aniversariante}! 🎉 Desejo muita saúde, paz e alegria no seu novo ano. Conte sempre comigo! 😊",
     aniv:"Oi, {nome}! Seu plano completa 1 ano em {mes}. Quero revisar com você o reajuste e ver se o plano continua sendo a melhor opção para você. Podemos conversar esta semana?"
   };
-  var S={p:[],pv:{},leads:[],pesq:[],rj:{},tpl:Object.assign({},DEF),tab:"prox",db:null,loaded:false,drafts:{},indOpen:null,newTk:{}};
+  var S={p:[],pv:{},leads:[],pesq:[],rj:{},tpl:Object.assign({},DEF),tab:"vig",db:null,loaded:false,drafts:{},indOpen:null,newTk:{}};
   var TABS=[
-    {id:"prox",l:"Próximos 30 dias",h:"Atrasados, de hoje e dos próximos 30 dias, cada um com a mensagem pronta. Mande e toque em Feito; nos lembretes de indicação, registre quem o cliente indicou (vira lead no Funil)."},
-    {id:"ind",l:"Indicações",h:"Indicações registradas aqui ou pelo seu link, e em que etapa do Funil cada uma está."},
-    {id:"nps",l:"Avaliações",h:"Notas da pesquisa de 30 dias. Nota de 0 a 6 aparece também em Próximos 30 dias para você ligar para o cliente."}
+    {id:"vig",l:"Vigência",h:"Começo do contrato: boas-vindas no dia da vigência, carteirinha e app em 7 dias, e o aviso de reajuste anual. Mande a mensagem e toque em Feito."},
+    {id:"d30",l:"30 dias",h:"Mensagem de 30 dias com a pesquisa de satisfação (0 a 10) e o pedido de indicação. Embaixo, as avaliações recebidas; nota de 0 a 6 pede uma ligação."},
+    {id:"ind",l:"Indicação",h:"Lembrete de 3 meses pedindo indicação, seu link de indicação e todas as indicações recebidas, com a etapa de cada uma no Funil."},
+    {id:"aniv",l:"Aniversário",h:"Aniversário de todos os beneficiários dos seus clientes, do mais próximo ao mais distante. Nos próximos 7 dias já vem a mensagem de parabéns pronta."}
   ];
   function firstName(n){ var w=String(n||"").trim().split(/\s+/)[0]||""; return w.charAt(0).toUpperCase()+w.slice(1).toLowerCase(); }
   function opOf(p){ var a=String(p.administradora||""); var parts=a.split("·"); return (parts[parts.length-1]||a).trim()||"operadora"; }
   function base(p){ var x=S.pv[p._id]||{}; return x.dataBase||p.vigencia||""; }
   // Regra do consultor: vigência até o dia 10 conta no mês anterior; do dia 11 em diante, no próprio mês
   function mesVig(d){ if(!d) return ""; var y=+d.slice(0,4), m=+d.slice(5,7), dia=+d.slice(8,10); if(dia<=10){ m--; if(m<1){m=12;y--;} } return y+"-"+(m<10?"0":"")+m; }
-  function clientes(){ return S.p.filter(function(p){return p.etapa==="implantada"&&!p.legado}); }
+  // 01/12/2026 (Diego): entra no Pós-venda quem está Implantada OU Aprovada com vigência até hoje
+  function ativo(p){ return p.etapa==="implantada"||(p.etapa==="aprovada"&&p.vigencia&&p.vigencia<=today); }
+  function clientes(){ return S.p.filter(function(p){return ativo(p)&&!p.legado}); }
   function steps(p){
     var b=base(p), x=S.pv[p._id]||{}, f=x.feitos||{};
     return PASSOS.map(function(s){ return {k:s.k,l:s.l,ind:s.ind,due:b?nextBiz(addDays(b,s.d)):null,feito:f[s.k]||null}; });
@@ -281,21 +284,27 @@ details.box[open] summary{margin-bottom:10px}
     linkInds().forEach(function(i){ inds.push(i); });
     var late=hoje.filter(function(x){return x.s.due<today}).length;
     $("k1").textContent=hoje.length+prox.length+semData.length; $("k1s").textContent=hoje.length+" para hoje"+(late?" ("+late+" atrasado"+(late>1?"s":"")+")":"")+(semData.length?" · "+semData.length+" sem data":"");
-    var M=window.CMES?CMES.get():today.slice(0,7), todos=S.p.filter(function(p){return p.etapa==="implantada"}), csm=todos.filter(function(p){return (window.CMES?CMES.mesProp(p):String((p.datas&&p.datas.enviada)||"").slice(0,7))===M});
+    var M=window.CMES?CMES.get():today.slice(0,7), todos=S.p.filter(ativo), csm=todos.filter(function(p){return (window.CMES?CMES.mesProp(p):String((p.datas&&p.datas.enviada)||"").slice(0,7))===M});
     var vs=0,vo=0; csm.forEach(function(p){ if(window.CMES&&CMES.isOdonto(p)) vo+=(p.vidas||0); else vs+=(p.vidas||0); });
     $("k2").textContent=csm.length; $("k2s").textContent=vs+" vidas saúde · "+vo+" odonto · "+todos.length+" clientes no total";
     var mes=today.slice(0,7), im=inds.filter(function(i){return String(i.em||"").slice(0,7)===mes}).length;
     $("k3").textContent=inds.length; $("k3s").textContent=im+" neste mês";
     var nn=S.pesq.filter(function(q){return typeof q.nota==="number"}); $("k4").textContent=nn.length?(nn.reduce(function(a,q){return a+q.nota},0)/nn.length).toFixed(1).replace(".",","):"—"; $("k4s").textContent=nn.length+" resposta"+(nn.length===1?"":"s")+" · "+pedidos+" pedido"+(pedidos===1?"":"s")+" de indicação";
-    var counts={prox:hoje.length+prox.length+semData.length,ind:inds.length,nps:S.pesq.length};
+    // 01/12/2026: abas Vigência · 30 dias · Indicação · Aniversário
+    function cat(x){ var k=x.s.k, t=x.s.tpl; if(t==="bday") return "aniv"; if(k==="d30"||x.s.nota) return "d30"; if(k==="d90") return "ind"; return "vig"; }
+    var ITENS=hoje.concat(prox), POR={vig:[],d30:[],ind:[],aniv:[]}; ITENS.forEach(function(x){ POR[cat(x)].push(x); });
+    var AN=anivs(), counts={vig:POR.vig.length+semData.length,d30:POR.d30.length,ind:POR.ind.length,aniv:AN.filter(function(a){return a.dias<=30}).length};
     $("tabs").innerHTML=TABS.map(function(t){return '<button class="tab" role="tab" type="button" data-t="'+t.id+'" aria-selected="'+(S.tab===t.id)+'">'+t.l+'<b>'+counts[t.id]+'</b></button>'}).join("");
     $("hint").textContent=TABS.filter(function(t){return t.id===S.tab})[0].h;
     if(!S.loaded) return;
     var h="";
-    if(S.tab==="prox"){ h=semData.map(semDataCard).join("")+hoje.concat(prox).map(function(x){return remCard(x.p,x.s,true)}).join(""); if(!h) h='<div class="empty">Nenhum lembrete de pós-venda nos próximos 30 dias.</div>'; }
+    var rc=function(L){ return L.map(function(x){return remCard(x.p,x.s,true)}).join(""); };
+    if(S.tab==="vig"){ h=semData.map(semDataCard).join("")+rc(POR.vig); if(!h) h='<div class="empty">Nenhuma boas-vindas, carteirinha ou reajuste nos próximos 30 dias.</div>'; }
+    if(S.tab==="d30"){ h=rc(POR.d30)||'<div class="empty">Nenhuma mensagem de 30 dias para os próximos 30 dias.</div>'; h+='<div class="note" style="margin:16px 2px 6px;font-weight:700">Avaliações recebidas ('+S.pesq.length+')</div>'+(S.pesq.slice().sort(function(a,b){return String(b._id).localeCompare(String(a._id))}).map(npsCard).join("")||'<div class="empty">Nenhuma avaliação ainda. A pesquisa vai na mensagem de 30 dias.</div>'); }
     if(S.tab==="cli"){ h=csm.slice().sort(function(a,b){return (base(b)||"").localeCompare(base(a)||"")}).map(cliCard).join("")||'<div class="empty">Nenhum contrato com vigência neste mês.</div>'; }
+    if(S.tab==="aniv"){ var lm=""; h=AN.map(function(a){ var m=+a.B.slice(5,7), hd=(m!==+lm?'<div class="note" style="margin:14px 2px 6px;font-weight:700">'+MESES[m-1].charAt(0).toUpperCase()+MESES[m-1].slice(1)+(a.B.slice(0,4)!==today.slice(0,4)?' de '+a.B.slice(0,4):'')+'</div>':''); lm=m; return hd+anivCard(a); }).join("")||'<div class="empty">Nenhum beneficiário com data de nascimento nos seus clientes ativos.</div>'; }
     if(S.tab==="nps"){ h=S.pesq.slice().sort(function(a,b){return String(b._id).localeCompare(String(a._id))}).map(npsCard).join("")||'<div class="empty">Nenhuma avaliação ainda. A pesquisa vai na mensagem de 30 dias.</div>'; }
-    if(S.tab==="ind"){ h=(BV.code?'<article class="card"><div class="nm">Seu link de indicação</div><p class="note">Mande para qualquer pessoa: quem receber pode indicar amigos e família. A indicação cai no Funil e você recebe um aviso no celular.</p><div class="tel"><b>'+esc(pubLink("indicar"))+'</b><button class="btn" type="button" data-copylink="'+esc(pubLink("indicar"))+'">Copiar link</button></div></article>':'')+inds.sort(function(a,b){return String(b.em).localeCompare(String(a.em))}).map(indCard).join("")||'<div class="empty">Nenhuma indicação registrada ainda. Elas entram pelos lembretes de 30 dias e 3 meses.</div>'; }
+    if(S.tab==="ind"){ h=rc(POR.ind)+(BV.code?'<article class="card"><div class="nm">Seu link de indicação</div><p class="note">Mande para qualquer pessoa: quem receber pode indicar amigos e família. A indicação cai no Funil e você recebe um aviso no celular.</p><div class="tel"><b>'+esc(pubLink("indicar"))+'</b><button class="btn" type="button" data-copylink="'+esc(pubLink("indicar"))+'">Copiar link</button></div></article>':'')+inds.sort(function(a,b){return String(b.em).localeCompare(String(a.em))}).map(indCard).join("")||'<div class="empty">Nenhuma indicação registrada ainda. Elas entram pelos lembretes de 30 dias e 3 meses.</div>'; }
     $("list").innerHTML=h;
   }
   function cliByTk(tk){ if(!tk) return null; var id=Object.keys(S.pv).filter(function(i){return S.pv[i].tk===tk})[0]; return id?S.p.filter(function(x){return x._id===id})[0]||null:null; }
@@ -305,6 +314,16 @@ details.box[open] summary{margin-bottom:10px}
     return '<article class="card'+(q.nota<=6?" late":"")+'"><div class="top"><div style="min-width:0"><div class="nm">'+esc(c?c.cliente:(q.quem||"Cliente pelo link"))+'</div><div class="meta"><span>respondida em '+br(q.em)+'</span>'+(c?'<span>'+esc(c.administradora||"")+'</span>':'')+'</div></div><span class="chip '+cls+'">nota '+q.nota+'</span></div>'+(q.comentario?'<p class="note" style="margin-top:8px">“'+esc(q.comentario)+'”</p>':'')+(c?telLine(c):'')+'</article>'; }
   function mesRj(p){ var a=String(p.administradora||""), k=a.toLowerCase(); if(S.rj[a]!=null) return +S.rj[a];
     for(var n in MESES_RJ){ if(k.indexOf(n)>=0) return MESES_RJ[n]; } return 0; }
+  // 01/12/2026: aba Aniversários — todos os beneficiários com data de nascimento, ordenados pelo próximo aniversário
+  function anivs(){ var out=[], y=+today.slice(0,4);
+    S.p.filter(ativo).forEach(function(p){ (p.beneficiarios||[]).forEach(function(bn,j){ var n=String(bn.nascimento||""); if(!/^\d{4}-\d{2}-\d{2}$/.test(n)) return;
+      var md=n.slice(5), B=y+"-"+md; if(B<today) B=(y+1)+"-"+md;
+      out.push({p:p,bn:bn,j:j,B:B,dias:diff(today,B),faz:(+B.slice(0,4))-(+n.slice(0,4)),nm:firstName(bn.nome||p.cliente)}); }); });
+    return out.sort(function(a,b){return a.B.localeCompare(b.B)||String(a.bn.nome).localeCompare(String(b.bn.nome))}); }
+  function anivCard(a){ var key="bd"+a.B+"-"+a.j, f=((S.pv[a.p._id]||{}).feitos||{})[key];
+    if(a.dias<=7&&!f) return remCard(a.p,{k:key,tpl:"bday",l:"Aniversário · "+a.nm+" ("+a.faz+" anos)",due:a.B,ind:false,quem:a.nm},true);
+    return '<article class="card" data-id="'+esc(a.p._id)+'"><div class="top"><div style="min-width:0"><div class="nm">'+esc(a.bn.nome||a.p.cliente)+'</div><div class="meta"><span>'+br(a.B)+' · faz '+a.faz+' anos</span><span>'+esc(a.bn.parentesco||"")+(a.p.cliente&&a.bn.nome!==a.p.cliente?' · contrato de '+esc(a.p.cliente):'')+'</span><span>'+esc(a.p.administradora||"")+'</span></div></div>'+
+      '<div class="actions">'+(f?'<span class="chip o">parabéns enviado</span>':'')+'<span class="chip '+(a.dias===0?'p':'d2')+'">'+(a.dias===0?'hoje':'em '+a.dias+' dia'+(a.dias===1?'':'s'))+'</span></div></div>'+telLine(a.p)+'</article>'; }
   function eventos(cs){
     var out=[], lim=addDays(today,30);
     cs.forEach(function(p){ var b=base(p); if(!b) return; var x=S.pv[p._id]||{}, f=x.feitos||{};
