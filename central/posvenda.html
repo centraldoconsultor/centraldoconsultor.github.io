@@ -213,7 +213,7 @@ details.box[open] summary{margin-bottom:10px}
   };
   var S={p:[],pv:{},leads:[],pesq:[],rj:{},tpl:Object.assign({},DEF),tab:"vig",db:null,loaded:false,drafts:{},indOpen:null,newTk:{}};
   var TABS=[
-    {id:"vig",l:"Vigência",h:"Começo do contrato: boas-vindas no dia da vigência, carteirinha e app em 7 dias, e o aviso de reajuste anual. Mande a mensagem e toque em Feito."},
+    {id:"vig",l:"Vigência",h:"Começo do contrato: boas-vindas no dia da vigência, carteirinha e app em 7 dias, e o aviso de reajuste anual. Mande a mensagem e toque em Feito. Excluir tira o cliente do Pós-venda (no fim desta aba dá para voltar)."},
     {id:"d30",l:"30 dias",h:"Mensagem de 30 dias com a pesquisa de satisfação (0 a 10) e o pedido de indicação. Embaixo, as avaliações recebidas; nota de 0 a 6 pede uma ligação."},
     {id:"ind",l:"Indicação",h:"Lembrete de 3 meses pedindo indicação, seu link de indicação e todas as indicações recebidas, com a etapa de cada uma no Funil."},
     {id:"aniv",l:"Aniversário",h:"Aniversário de todos os beneficiários dos seus clientes, do mais próximo ao mais distante. Nos próximos 7 dias já vem a mensagem de parabéns pronta."}
@@ -224,7 +224,10 @@ details.box[open] summary{margin-bottom:10px}
   // Regra do consultor: vigência até o dia 10 conta no mês anterior; do dia 11 em diante, no próprio mês
   function mesVig(d){ if(!d) return ""; var y=+d.slice(0,4), m=+d.slice(5,7), dia=+d.slice(8,10); if(dia<=10){ m--; if(m<1){m=12;y--;} } return y+"-"+(m<10?"0":"")+m; }
   // 01/12/2026 (Diego): entra no Pós-venda quem está Implantada OU Aprovada com vigência até hoje
-  function ativo(p){ return p.etapa==="implantada"||(p.etapa==="aprovada"&&p.vigencia&&p.vigencia<=today); }
+  function ativo(p){ if((S.pv[p._id]||{}).excluido) return false; return p.etapa==="implantada"||(p.etapa==="aprovada"&&p.vigencia&&p.vigencia<=today); }
+  // 01/12/2026: opção de excluir do Pós-venda (a proposta continua na Esteira; dá para voltar)
+  function excluidos(){ return S.p.filter(function(p){ return (S.pv[p._id]||{}).excluido; }); }
+  var BTN_EXC='<button class="btn ghost" type="button" data-act="excluir" title="Tirar este cliente do Pós-venda">Excluir</button>';
   function clientes(){ return S.p.filter(function(p){return ativo(p)&&!p.legado}); }
   function steps(p){
     var b=base(p), x=S.pv[p._id]||{}, f=x.feitos||{};
@@ -299,7 +302,8 @@ details.box[open] summary{margin-bottom:10px}
     if(!S.loaded) return;
     var h="";
     var rc=function(L){ return L.map(function(x){return remCard(x.p,x.s,true)}).join(""); };
-    if(S.tab==="vig"){ h=semData.map(semDataCard).join("")+rc(POR.vig); if(!h) h='<div class="empty">Nenhuma boas-vindas, carteirinha ou reajuste nos próximos 30 dias.</div>'; }
+    if(S.tab==="vig"){ h=semData.map(semDataCard).join("")+rc(POR.vig); if(!h) h='<div class="empty">Nenhuma boas-vindas, carteirinha ou reajuste nos próximos 30 dias.</div>';
+      var EX=excluidos(); if(EX.length) h+='<details style="margin-top:16px"><summary class="note" style="cursor:pointer;font-weight:700">Excluídos do Pós-venda ('+EX.length+')</summary>'+EX.map(function(p){ return '<article class="card" data-id="'+esc(p._id)+'"><div class="top"><div style="min-width:0"><div class="nm">'+esc(p.cliente)+'</div><div class="meta"><span>excluído em '+br((S.pv[p._id]||{}).excluido)+'</span><span>'+esc(p.administradora||"")+'</span></div></div><div class="actions"><button class="btn" type="button" data-act="restaurar">Voltar para o Pós-venda</button></div></div></article>'; }).join("")+'</details>'; }
     if(S.tab==="d30"){ h=rc(POR.d30)||'<div class="empty">Nenhuma mensagem de 30 dias para os próximos 30 dias.</div>'; h+='<div class="note" style="margin:16px 2px 6px;font-weight:700">Avaliações recebidas ('+S.pesq.length+')</div>'+(S.pesq.slice().sort(function(a,b){return String(b._id).localeCompare(String(a._id))}).map(npsCard).join("")||'<div class="empty">Nenhuma avaliação ainda. A pesquisa vai na mensagem de 30 dias.</div>'); }
     if(S.tab==="cli"){ h=csm.slice().sort(function(a,b){return (base(b)||"").localeCompare(base(a)||"")}).map(cliCard).join("")||'<div class="empty">Nenhum contrato com vigência neste mês.</div>'; }
     if(S.tab==="aniv"){ var lm=""; h=AN.map(function(a){ var m=+a.B.slice(5,7), hd=(m!==+lm?'<div class="note" style="margin:14px 2px 6px;font-weight:700">'+MESES[m-1].charAt(0).toUpperCase()+MESES[m-1].slice(1)+(a.B.slice(0,4)!==today.slice(0,4)?' de '+a.B.slice(0,4):'')+'</div>':''); lm=m; return hd+anivCard(a); }).join("")||'<div class="empty">Nenhum beneficiário com data de nascimento nos seus clientes ativos.</div>'; }
@@ -323,7 +327,7 @@ details.box[open] summary{margin-bottom:10px}
   function anivCard(a){ var key="bd"+a.B+"-"+a.j, f=((S.pv[a.p._id]||{}).feitos||{})[key];
     if(a.dias<=7&&!f) return remCard(a.p,{k:key,tpl:"bday",l:"Aniversário · "+a.nm+" ("+a.faz+" anos)",due:a.B,ind:false,quem:a.nm},true);
     return '<article class="card" data-id="'+esc(a.p._id)+'"><div class="top"><div style="min-width:0"><div class="nm">'+esc(a.bn.nome||a.p.cliente)+'</div><div class="meta"><span>'+br(a.B)+' · faz '+a.faz+' anos</span><span>'+esc(a.bn.parentesco||"")+(a.p.cliente&&a.bn.nome!==a.p.cliente?' · contrato de '+esc(a.p.cliente):'')+'</span><span>'+esc(a.p.administradora||"")+'</span></div></div>'+
-      '<div class="actions">'+(f?'<span class="chip o">parabéns enviado</span>':'')+'<span class="chip '+(a.dias===0?'p':'d2')+'">'+(a.dias===0?'hoje':'em '+a.dias+' dia'+(a.dias===1?'':'s'))+'</span></div></div>'+telLine(a.p)+'</article>'; }
+      '<div class="actions">'+BTN_EXC+(f?'<span class="chip o">parabéns enviado</span>':'')+'<span class="chip '+(a.dias===0?'p':'d2')+'">'+(a.dias===0?'hoje':'em '+a.dias+' dia'+(a.dias===1?'':'s'))+'</span></div></div>'+telLine(a.p)+'</article>'; }
   function eventos(cs){
     var out=[], lim=addDays(today,30);
     cs.forEach(function(p){ var b=base(p); if(!b) return; var x=S.pv[p._id]||{}, f=x.feitos||{};
@@ -344,7 +348,7 @@ details.box[open] summary{margin-bottom:10px}
   function telLine(p){ return '<div class="tel">WhatsApp: '+(p.telefone?'<b>'+esc(p.telefone)+'</b>':'<span>sem número na proposta</span>')+'</div>'; }
   function semDataCard(p){
     return '<article class="card late" data-id="'+esc(p._id)+'"><div class="top"><div><div class="nm">'+esc(p.cliente)+'</div><div class="meta"><span>'+esc(p.administradora||"")+'</span><span>'+(p.vidas||0)+' vidas</span></div></div><span class="chip w">sem data de vigência</span></div>'+
-      '<div class="tel">Data de vigência: <input type="date" data-base aria-label="Data de vigência de '+esc(p.cliente)+'"><button class="btn primary" type="button" data-act="base">Salvar data</button></div><p class="note">Com a vigência, a Central agenda os lembretes deste cliente.</p></article>';
+      '<div class="tel">Data de vigência: <input type="date" data-base aria-label="Data de vigência de '+esc(p.cliente)+'"><button class="btn primary" type="button" data-act="base">Salvar data</button>'+BTN_EXC+'</div><p class="note">Com a vigência, a Central agenda os lembretes deste cliente.</p></article>';
   }
   function remCard(p,s,isToday){
     var lt=diff(s.due,today), txt=S.drafts[p._id+s.k]!=null?S.drafts[p._id+s.k]:(s.nota?"Oi, "+firstName(p.cliente)+"! Vi sua avaliação e quero entender o que posso melhorar no seu atendimento. Podemos conversar rapidinho?":msgFor(p,s.tpl||s.k,s)), w=fone(p.telefone);
@@ -354,7 +358,7 @@ details.box[open] summary{margin-bottom:10px}
     if(isToday){
       h+='<textarea class="msg" aria-label="Mensagem">'+esc(txt)+'</textarea>'+
         '<div class="actions"><button class="btn" type="button" data-act="copy">Copiar mensagem</button><a class="btn" data-act="wa" target="_blank" rel="noopener" href="https://wa.me/'+w+'?text='+encodeURIComponent(txt)+'">Abrir WhatsApp ↗</a>'+
-        '<button class="btn primary" type="button" data-act="feito">Feito ✓</button>'+(s.ind?'<button class="btn ok" type="button" data-act="indopen">+ Registrar indicação</button>':'')+'<button class="btn ghost" type="button" data-act="pular">Pular</button></div>';
+        '<button class="btn primary" type="button" data-act="feito">Feito ✓</button>'+(s.ind?'<button class="btn ok" type="button" data-act="indopen">+ Registrar indicação</button>':'')+'<button class="btn ghost" type="button" data-act="pular">Pular</button>'+BTN_EXC+'</div>';
       if(S.indOpen===p._id) h+=indForm();
     }
     return h+'</article>';
@@ -395,6 +399,8 @@ details.box[open] summary{margin-bottom:10px}
     if(act==="wa") return;
     if(act==="copy"){ var t=c.querySelector(".msg").value; try{navigator.clipboard.writeText(t).then(function(){b.textContent="Copiada ✓"},function(){c.querySelector(".msg").select()})}catch(er){c.querySelector(".msg").select()} return; }
     if(act==="base"){ var v=c.querySelector("[data-base]").value; if(!v) return; savePv(id,{dataBase:v},"Data de "+nm+" salva: lembretes agendados."); return; }
+    if(act==="excluir"){ if(!confirm("Excluir "+p.cliente+" do Pós-venda?\n\nA proposta continua na Esteira. Para voltar, use \"Excluídos do Pós-venda\" no fim da aba Vigência.")) return; S.indOpen=null; savePv(id,{excluido:today},nm+": excluído do Pós-venda."); return; }
+    if(act==="restaurar"){ savePv(id,{excluido:null},nm+": voltou para o Pós-venda."); return; }
     if(act==="feito"||act==="pular"){ var f=Object.assign({},x.feitos||{}); f[k]=act==="feito"?today:"pulado"; S.indOpen=null; savePv(id,{feitos:f},nm+": "+(act==="feito"?"lembrete feito.":"lembrete pulado.")); return; }
     if(act==="indopen"){ S.indOpen=S.indOpen===id?null:id; render(); var inp=document.querySelector('[data-ind] [data-i="nome"]'); if(inp) inp.focus(); return; }
     if(act==="indsave"){
