@@ -131,6 +131,13 @@ button,select,input,textarea{font:inherit;color:inherit}
 .tel input{border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:6px 10px;width:12rem;max-width:100%;font-family:var(--mono);font-size:.85rem}
 .tel b{font-family:var(--mono);color:var(--fg);font-weight:500;user-select:text}
 .note{font-size:.82rem;color:var(--muted)}
+.vl{background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.vl .r{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:11px 14px;border-top:1px solid var(--line)}
+.vl .r:first-child{border-top:0}
+.vl .r b{font-weight:600;overflow-wrap:anywhere;min-width:0}
+.vl .r span{flex:none;font-variant-numeric:tabular-nums;font-weight:700}
+.vl .r.hj{background:#fbf3dd}
+.vl .r.pas span{color:var(--muted);font-weight:600}
 .empty{padding:28px;text-align:center;color:var(--muted);background:var(--surface);border:1px dashed var(--line);border-radius:12px}
 details.box{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
 details.box summary{cursor:pointer;font:600 1rem var(--display)}
@@ -214,6 +221,7 @@ details.box[open] summary{margin-bottom:10px}
   var S={p:[],pv:{},leads:[],pesq:[],rj:{},tpl:Object.assign({},DEF),tab:"vig",db:null,loaded:false,drafts:{},indOpen:null,newTk:{}};
   var TABS=[
     {id:"vig",l:"Vigência",h:"Só o dia em que o plano ativa: mensagem de boas-vindas com a página de primeiro acesso. Mande e toque em Feito. Excluir tira o cliente do Pós-venda (dá para voltar na aba ADM)."},
+    {id:"venc",l:"Vigências do mês",h:"Todos os clientes com vigência no mês escolhido no topo: nome e data de vigência, para acompanhar o vencimento do primeiro boleto."},
     {id:"adm",l:"ADM",h:"Acompanhamento administrativo depois da vigência: carteirinha e app (7 dias), aviso de reajuste anual e clientes sem data de vigência. No fim, os clientes excluídos do Pós-venda."},
     {id:"d30",l:"30 dias",h:"Mensagem de 30 dias com a pesquisa de satisfação (0 a 10) e o pedido de indicação. Embaixo, as avaliações recebidas; nota de 0 a 6 pede uma ligação."},
     {id:"ind",l:"Indicação",h:"Lembrete de 3 meses pedindo indicação, seu link de indicação e todas as indicações recebidas, com a etapa de cada uma no Funil."},
@@ -297,13 +305,15 @@ details.box[open] summary{margin-bottom:10px}
     // 01/12/2026: abas Vigência · 30 dias · Indicação · Aniversário
     function cat(x){ var k=x.s.k, t=x.s.tpl; if(t==="bday") return "aniv"; if(k==="d30"||x.s.nota) return "d30"; if(k==="d90") return "ind"; if(k==="bv") return "vig"; return "adm"; }
     var ITENS=hoje.concat(prox), POR={vig:[],adm:[],d30:[],ind:[],aniv:[]}; ITENS.forEach(function(x){ var c=cat(x); if(c==="vig"&&x.s.due>today) return; POR[c].push(x); }); // Vigência: só no dia em que ativa (e atrasados)
-    var AN=anivs(), counts={vig:POR.vig.length,adm:POR.adm.length+semData.length,d30:POR.d30.length,ind:POR.ind.length,aniv:AN.filter(function(a){return a.dias<=30}).length};
+    var VM=S.p.filter(function(p){ return p.etapa!=="recusada"&&p.etapa!=="rascunho"&&/^\d{4}-\d{2}-\d{2}$/.test(p.vigencia||"")&&p.vigencia.slice(0,7)===M; }).sort(function(a,b){ return a.vigencia.localeCompare(b.vigencia)||String(a.cliente||"").localeCompare(String(b.cliente||"")); });
+    var AN=anivs(), counts={venc:VM.length,vig:POR.vig.length,adm:POR.adm.length+semData.length,d30:POR.d30.length,ind:POR.ind.length,aniv:AN.filter(function(a){return a.dias<=30}).length};
     $("tabs").innerHTML=TABS.map(function(t){return '<button class="tab" role="tab" type="button" data-t="'+t.id+'" aria-selected="'+(S.tab===t.id)+'">'+t.l+'<b>'+counts[t.id]+'</b></button>'}).join("");
     $("hint").textContent=TABS.filter(function(t){return t.id===S.tab})[0].h;
     if(!S.loaded) return;
     var h="";
     var rc=function(L){ return L.map(function(x){return remCard(x.p,x.s,true)}).join(""); };
     if(S.tab==="vig"){ h=rc(POR.vig)||'<div class="empty">Nenhum plano ativando hoje nem boas-vindas pendente.</div>'; }
+    if(S.tab==="venc"){ h=VM.length?'<div class="vl">'+VM.map(function(p){ var d=p.vigencia; return '<div class="r'+(d===today?' hj':d<today?' pas':'')+'"><b>'+esc(p.cliente||"Sem nome")+'</b><span>'+d.slice(8,10)+'/'+d.slice(5,7)+'/'+d.slice(0,4)+'</span></div>'; }).join("")+'</div>':'<div class="empty">Nenhum cliente com vigência neste mês.</div>'; }
     if(S.tab==="adm"){ h=semData.map(semDataCard).join("")+rc(POR.adm); if(!h) h='<div class="empty">Nenhuma carteirinha, reajuste ou pendência nos próximos 30 dias.</div>';
       var EX=excluidos(); if(EX.length) h+='<details style="margin-top:16px"><summary class="note" style="cursor:pointer;font-weight:700">Excluídos do Pós-venda ('+EX.length+')</summary>'+EX.map(function(p){ return '<article class="card" data-id="'+esc(p._id)+'"><div class="top"><div style="min-width:0"><div class="nm">'+esc(p.cliente)+'</div><div class="meta"><span>excluído em '+br((S.pv[p._id]||{}).excluido)+'</span><span>'+esc(p.administradora||"")+'</span></div></div><div class="actions"><button class="btn" type="button" data-act="restaurar">Voltar para o Pós-venda</button></div></div></article>'; }).join("")+'</details>'; }
     if(S.tab==="d30"){ h=rc(POR.d30)||'<div class="empty">Nenhuma mensagem de 30 dias para os próximos 30 dias.</div>'; h+='<div class="note" style="margin:16px 2px 6px;font-weight:700">Avaliações recebidas ('+S.pesq.length+')</div>'+(S.pesq.slice().sort(function(a,b){return String(b._id).localeCompare(String(a._id))}).map(npsCard).join("")||'<div class="empty">Nenhuma avaliação ainda. A pesquisa vai na mensagem de 30 dias.</div>'); }
