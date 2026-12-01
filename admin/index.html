@@ -533,7 +533,7 @@ V["contas"]=function(){
   if(CONTAS===null){ carregarContas(); }
   var lista=CONTAS||[];
   var ativos=lista.filter(function(c){return c.papel!=="dono";});
-  return cab("Contas e acesso","Quem tem login na Central e na Caixa, com o plano de cada um. Essencial (R$ 97) = sem IA; Plus (R$ 197) = IA sugere e o consultor confirma; Prime (R$ 297) = IA automática e áudio. Cada consultor vê só os próprios dados.")+
+  return cab("Contas e acesso","Quem tem login na Central e na Caixa, com o plano de cada um. Essencial (R$ 49,90) = sem IA; Plus (R$ 149,90) = IA sugere e o consultor confirma; Prime (R$ 249,90) = IA automática e áudio. Cada consultor vê só os próprios dados.")+
    (contasErro?'<div class="notice">Não foi possível carregar: '+esc(contasErro)+'</div>':"")+
    '<div class="kpis">'+kpi("Consultores com login",ativos.length,"",1)+kpi("Já entraram",ativos.filter(function(c){return c.ultimo_acesso;}).length,"pelo menos uma vez")+kpi("Plus e Prime",ativos.filter(function(c){return c.plano!=="essencial";}).length,"consultores")+kpi("WhatsApp conectado",ativos.filter(function(c){return c.phone_number_id;}).length,"números")+'</div>'+
    (CONTAS===null?'<div class="tbl"><div class="empty">Carregando…</div></div>':

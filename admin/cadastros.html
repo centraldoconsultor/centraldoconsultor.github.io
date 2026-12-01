@@ -36,7 +36,7 @@ select{font:inherit;padding:8px;border-radius:8px;border:1px solid var(--line);b
 <script>
 (function(){
   var L=document.getElementById("lista"), filtro="pendente", dados=[];
-  var PL={essencial:"Essencial · R$ 97",plus:"Plus · R$ 197",prime:"Prime · R$ 297"};
+  var PL={essencial:"Essencial · R$ 49,90",plus:"Plus · R$ 149,90",prime:"Prime · R$ 249,90"};
   function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
   function quando(t){ try{ return new Date(t).toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}); }catch(e){ return t; } }
   function fone(t){ t=String(t||""); return t.length>=10?"("+t.slice(0,2)+") "+t.slice(2,t.length-4)+"-"+t.slice(-4):t; }
