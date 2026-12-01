@@ -18,7 +18,7 @@ window.__C={use:function(n){return pc.use(n).then(function(ns){return ns&&n==="d
     return /odonto/i.test(t)&&!/(enfermaria|apartamento|ambulatorial|executivo|empresarial|participativo|premium|corporate|ades[aã]o)/i.test(p.produto||"");
   }
   function isAmb(p){ if(!p||isOdonto(p)) return false; if(p.cobertura) return p.cobertura==="amb"; return /ambulatorial|·\s*AMB\b/i.test(p.produto||""); }
-  function mesProp(p){ return ((p&&p.datas&&p.datas.enviada)||(p&&p.criadoEm)||"").slice(0,7); }
+  function mesProp(p){ if(p&&/^\d{4}-\d{2}$/.test(p.mesConta||"")) return p.mesConta; return ((p&&p.datas&&p.datas.enviada)||(p&&p.criadoEm)||"").slice(0,7); } // 01/12: mesConta = mês em que a venda conta (escolhido na Esteira)
   window.CMES={
     atual:atual,
     get:function(){return cur||atual},
@@ -320,7 +320,7 @@ button,select,input,textarea{font:inherit;color:inherit}
     var h='<article class="card e-'+p.etapa+(late?" parada":"")+'">'+
       '<button type="button" data-open="'+esc(p._id)+'" aria-expanded="'+open+'">'+
         '<div style="min-width:0"><div class="nm">'+(p.codigo?'<span class="cod">Nº '+codFmt(p.codigo)+'</span> ':'')+esc(p.cliente)+'</div><div class="meta"><span class="chip t">'+esc(p.tipo)+'</span>'+(p.documento?'<span>'+esc(p.documento)+'</span>':'')+'<span>'+esc(p.administradora||"—")+'</span><span>'+(p.vidas||0)+' vida'+(p.vidas==1?"":"s")+' '+(isOdonto(p)?"odonto":"saúde")+'</span><span class="chip ln-'+(isOdonto(p)?"odonto":isAmb(p)?"amb":"saude")+'">'+(isOdonto(p)?"Odonto · bônus":isAmb(p)?"Ambulatorial · bônus":"Completo")+'</span>'+((p.beneficiarios||[]).length?'<span>'+p.beneficiarios.length+' beneficiário'+(p.beneficiarios.length>1?"s":"")+'</span>':'')+(p.drive?'<span class="chip t">Drive</span>':'')+(p.cadastroClaude==="pendente"?'<span class="chip w">Aguardando conferência</span>':'')+'</div></div>'+
-        '<div class="right"><span class="money">'+brl(p.mensalidade)+'</span>'+(p.vigencia?'<span class="meta">vigência '+br(p.vigencia)+'</span>':'')+badge+'</div>'+
+        '<div class="right"><span class="money">'+brl(p.mensalidade)+'</span>'+(p.vigencia?'<span class="meta">vigência '+br(p.vigencia)+'</span>':'')+(p.mesConta?'<span class="meta" style="font-weight:700">conta em '+p.mesConta.slice(5,7)+'/'+p.mesConta.slice(0,4)+'</span>':'')+badge+'</div>'+
         (p.pendencia&&p.etapa==="pendencia"?'<div class="pendtxt">Pendência: '+esc(p.pendencia)+'</div>':'')+
       '</button>';
     h+=moveBar(p);
@@ -372,7 +372,7 @@ button,select,input,textarea{font:inherit;color:inherit}
     if(ages.length){ ages.forEach(function(a){ var i=faixaIdx(a,x.f); if(i<0){ i=0; aviso=" · planos sênior são a partir de 44 anos"; } tot+=x.v[i]; }); setF("vidas",id,String(vidas)); }
     else { tot=x.v[0]*vidas; aviso=" · sem idades: calculei pela 1ª faixa; informe as idades para o valor exato"; }
     setF("mensalidade",id,fmt2(tot));
-    var p=S.all.filter(function(z){return z._id===id})[0], mes=(q1("enviada",id)||{}).value||(p&&p.datas&&p.datas.enviada)||today; mes=String(mes).slice(0,7);
+    var p=S.all.filter(function(z){return z._id===id})[0], mes=(q1("enviada",id)||{}).value||(p&&p.datas&&p.datas.enviada)||today; mes=String(mes).slice(0,7); var mcI=(q1("mesConta",id)||{}).value||(p&&p.mesConta)||""; if(/^\d{4}-\d{2}$/.test(mcI)) mes=mcI;
     var rc=window.CMES?CMES.premCamp(S.camps||[],{administradora:x.a,produto:x.p,vidas:vidas,mensalidade:tot},mes):null;
     var pv=rc?rc.porVida:(x.o?premPorVida(x.o,mes):null), ptot=rc?rc.total:(pv!=null?pv*vidas:null);
     if(ptot!=null){ setF("premiacao",id,fmt2(ptot)); S.ed[id]._autoPrem=true; S.ed[id]._premRegra=rc?rc.adm+" · "+rc.regra:"tabela da operadora"; }
@@ -428,7 +428,7 @@ button,select,input,textarea{font:inherit;color:inherit}
       '<label>Adesão<select data-e="adStatus" data-id="'+id+'"><option value=""'+(!(DR.adStatus!=null?DR.adStatus:ad.status)?" selected":"")+'>Não informado</option><option value="sim"'+((DR.adStatus!=null?DR.adStatus:ad.status)==="sim"?" selected":"")+'>Cobrou</option><option value="nao"'+((DR.adStatus!=null?DR.adStatus:ad.status)==="nao"?" selected":"")+'>Não cobrou</option></select></label>'+
       I("adValor","Valor da adesão (R$)",num2(ad.valor))+I("adPrevisao","Data para receber a adesão",ad.previsao,"date")+I("adRecebida","Adesão recebida em",ad.recebida,"date")+
       '<h4>Datas</h4>'+
-      I("enviada","Cadastro (define o mês)",d.enviada,"date")+I("digitada","Digitação no portal",d.digitada,"date")+I("vigencia","Vigência",p.vigencia,"date")+
+      I("enviada","Cadastro (define o mês)",d.enviada,"date")+I("digitada","Digitação no portal",d.digitada,"date")+I("vigencia","Vigência",p.vigencia,"date")+I("mesConta","Contar no mês (troca o mês da venda)",p.mesConta,"month")+'<p class="note w3" style="grid-column:1/-1;margin:0">Deixe em branco para contar pelo mês do cadastro. Escolhendo outro mês, a venda passa a contar nele na Esteira, Meta, Comissões e Painel.</p>'+
       I("obs","Observação",p.obs,"","w3")+
     '</div>';
   }
@@ -464,7 +464,7 @@ button,select,input,textarea{font:inherit;color:inherit}
   }
   var MESES=["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"];
   function mesNome(m){ if(!m) return ""; var a=m.split("-"); return MESES[Number(a[1])-1]+" "+a[0]; }
-  function mesDe(p){ return ((p.datas&&p.datas.enviada)||p.criadoEm||p.sincronizadoEm||"").slice(0,7); }
+  function mesDe(p){ if(/^\d{4}-\d{2}$/.test(p.mesConta||"")) return p.mesConta; return ((p.datas&&p.datas.enviada)||p.criadoEm||p.sincronizadoEm||"").slice(0,7); }
   function fillMeses(){
     var cur=today.slice(0,7), c={}; c[cur]=0;
     S.all.forEach(function(p){ var m=mesDe(p); if(m) c[m]=(c[m]||0)+1; });
@@ -556,6 +556,7 @@ button,select,input,textarea{font:inherit;color:inherit}
       var BN=bnRead(id); if(BN) up.beneficiarios=BN;
       up.vidas=(BN&&BN.length)?BN.length:Math.max(0,parseInt(E("vidas"))||0); up.mensalidade=money(E("mensalidade")); up.premiacao=money(E("premiacao"));
       up.vigencia=E("vigencia")||"";
+      var mc=E("mesConta")||""; up.mesConta=/^\d{4}-\d{2}$/.test(mc)?mc:"";
       var st=E("adStatus"); up.adesao=st==="sim"?{status:"sim",valor:money(E("adValor"))||0,recebida:E("adRecebida")||"",previsao:E("adPrevisao")||""}:(st==="nao"?{status:"nao"}:{status:""});
       var dt=Object.assign({},p.datas||{}); if(E("enviada")) dt.enviada=E("enviada"); if(E("digitada")) dt.digitada=E("digitada"); else delete dt.digitada; up.datas=dt;
       up.editadoEm=today;

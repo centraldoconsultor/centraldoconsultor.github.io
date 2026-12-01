@@ -18,7 +18,7 @@ window.__C={use:function(n){return pc.use(n).then(function(ns){return ns&&n==="d
     return /odonto/i.test(t)&&!/(enfermaria|apartamento|ambulatorial|executivo|empresarial|participativo|premium|corporate|ades[aã]o)/i.test(p.produto||"");
   }
   function isAmb(p){ if(!p||isOdonto(p)) return false; if(p.cobertura) return p.cobertura==="amb"; return /ambulatorial|·\s*AMB\b/i.test(p.produto||""); }
-  function mesProp(p){ return ((p&&p.datas&&p.datas.enviada)||(p&&p.criadoEm)||"").slice(0,7); }
+  function mesProp(p){ if(p&&/^\d{4}-\d{2}$/.test(p.mesConta||"")) return p.mesConta; return ((p&&p.datas&&p.datas.enviada)||(p&&p.criadoEm)||"").slice(0,7); } // 01/12: mesConta = mês em que a venda conta (escolhido na Esteira)
   window.CMES={
     atual:atual,
     get:function(){return cur||atual},
@@ -46,7 +46,7 @@ window.__C={use:function(n){return pc.use(n).then(function(ns){return ns&&n==="d
     // 22/11: vidas do dia vêm da Esteira (data de cadastro). Meses com proposta na Esteira usam só a Esteira; meses sem, o lançamento manual.
     mesclar:function(raw,P){
       var out={}, es={}, meses={};
-      (P||[]).forEach(function(p){ if(!p||p.etapa==="recusada"||p.etapa==="rascunho") return; var d=String((p.datas&&p.datas.enviada)||p.criadoEm||"").slice(0,10); if(!/^\d{4}-\d{2}-\d{2}$/.test(d)) return;
+      (P||[]).forEach(function(p){ if(!p||p.etapa==="recusada"||p.etapa==="rascunho") return; var d=String((p.datas&&p.datas.enviada)||p.criadoEm||"").slice(0,10); if(!/^\d{4}-\d{2}-\d{2}$/.test(d)) return; if(/^\d{4}-\d{2}$/.test(p.mesConta||"")&&p.mesConta!==d.slice(0,7)) d=p.mesConta+"-01";
         var v=Number(p.vidas)||0, e=es[d]||(es[d]={s:0,a:0,o:0,n:0}); if(isOdonto(p)) e.o+=v; else if(isAmb(p)) e.a+=v; else e.s+=v; e.n++; meses[d.slice(0,7)]=1; });
       Object.keys(raw||{}).forEach(function(k){ var r=Object.assign({},raw[k]); if(meses[k.slice(0,7)]){ r.vidas=0; r.vidasSaude=0; r.odonto=0; r.vidasOdonto=0; r.vidasAmb=0; } out[k]=r; });
       Object.keys(es).forEach(function(k){ var e=es[k], r=out[k]||(out[k]={data:k}); r.vidas=e.s; r.vidasSaude=e.s; r.odonto=e.o; r.vidasOdonto=e.o; r.vidasAmb=e.a; r.esteira=e.n; });
@@ -346,7 +346,7 @@ td.gapcell.done{color:var(--good)}
     var r = records[dateInput.value] || {};
     FIELDS.forEach(function(f){ $("f-"+f).value = r[f]==null?0:r[f]; });
     $("f-odonto").value = r.odonto || 0;
-    var mesAuto = PROPS ? PROPS.some(function(p){ return p.etapa!=="recusada"&&p.etapa!=="rascunho"&&String((p.datas&&p.datas.enviada)||p.criadoEm||"").slice(0,7)===dateInput.value.slice(0,7); }) : false;
+    var mesAuto = PROPS ? PROPS.some(function(p){ return p.etapa!=="recusada"&&p.etapa!=="rascunho"&&(window.CMES?CMES.mesProp(p):String((p.datas&&p.datas.enviada)||p.criadoEm||"").slice(0,7))===dateInput.value.slice(0,7); }) : false;
     ["vidas","odonto"].forEach(function(f){ $("f-"+f).readOnly = mesAuto; document.querySelectorAll('[data-step="'+f+'"]').forEach(function(b){ b.disabled = mesAuto; }); });
     var est = $("estNote"); if(est) est.hidden = !mesAuto;
     $("f-obs").value = r.obs || "";
@@ -656,7 +656,7 @@ td.gapcell.done{color:var(--good)}
     if(!isCur&&key<today.slice(0,7)) set("mt-proj",feito>=meta.vidas?"ok":"miss",feito+" vidas","resultado final do mês");
     else if(proj==null) set("mt-proj","","—","sem dias registrados ainda");
     else set("mt-proj",proj>=meta.vidas?"ok":"miss",proj+" vidas","projeção do mês · média "+(Math.round(feito/base*10)/10).toString().replace(".",",")+"/dia útil");
-    var est=P.filter(function(p){ var e=String((p.datas&&p.datas.enviada)||p.criadoEm||"").slice(0,7); return e===key&&p.etapa!=="recusada"&&p.etapa!=="rascunho"&&!(window.CMES&&(CMES.isOdonto(p)||CMES.isAmb(p))); });
+    var est=P.filter(function(p){ var e=window.CMES?CMES.mesProp(p):String((p.datas&&p.datas.enviada)||p.criadoEm||"").slice(0,7); return e===key&&p.etapa!=="recusada"&&p.etapa!=="rascunho"&&!(window.CMES&&(CMES.isOdonto(p)||CMES.isAmb(p))); });
     var ev=est.reduce(function(s,p){return s+num(p.vidas)},0);
     el("mt-est").textContent="Na Esteira: "+ev+" vidas de planos completos em "+est.length+" propostas cadastradas em "+MES[m]+". A meta conta essas vidas sozinha, pelo dia do cadastro na Esteira.";
   }
