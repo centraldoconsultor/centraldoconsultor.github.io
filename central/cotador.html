@@ -980,9 +980,25 @@ function areaFor(p){
 }
 /* 02/12/2026 (Diego): Unimed Vitória Nacional, Vitoriamed e Estadual atendem todo o ES pelo Sistema Unimed */
 function todoES(p){ return OPS[p.op].oper==="uv"&&/Nacional|Vitoriamed|Estadual/.test(p.name); }
+/* 02/12/2026 (Diego): o mapa mostra a ÁREA DE ATENDIMENTO do plano (não só as cidades com hospital). Microrregiões oficiais do ES. */
+const ESREG={met:"Cariacica,Fundão,Guarapari,Serra,Viana,Vila Velha,Vitória",cser:"Itaguaçu,Itarana,Santa Leopoldina,Santa Maria de Jetibá,Santa Teresa",sser:"Afonso Cláudio,Brejetuba,Conceição do Castelo,Domingos Martins,Laranja da Terra,Marechal Floriano,Venda Nova do Imigrante",lsul:"Alfredo Chaves,Anchieta,Iconha,Itapemirim,Marataízes,Piúma,Presidente Kennedy,Rio Novo do Sul",csul:"Apiacá,Atilio Vivacqua,Cachoeiro de Itapemirim,Castelo,Jerônimo Monteiro,Mimoso do Sul,Muqui,Vargem Alta",capa:"Alegre,Bom Jesus do Norte,Divino de São Lourenço,Dores do Rio Preto,Guaçuí,Ibatiba,Ibitirama,Irupi,Iúna,Muniz Freire,São José do Calçado",rdoce:"Aracruz,Ibiraçu,João Neiva,Linhares,Rio Bananal,Sooretama",coeste:"Alto Rio Novo,Baixo Guandu,Colatina,Governador Lindenberg,Marilândia,Pancas,São Domingos do Norte,São Gabriel da Palha,São Roque do Canaã,Vila Valério",nord:"Boa Esperança,Conceição da Barra,Jaguaré,Montanha,Mucurici,Pedro Canário,Pinheiros,Ponto Belo,São Mateus",noro:"Água Doce do Norte,Águia Branca,Barra de São Francisco,Ecoporanga,Mantenópolis,Nova Venécia,Vila Pavão"};
+const esr=(...k)=>k.flatMap(x=>ESREG[x].split(","));
+function areaAtend(p){
+  const ab=String(p.ab||""), all=ESMUN.map(x=>x[0]);
+  if(todoES(p))return all;
+  if(OPS[p.op].oper==="uv")return areaFor(p);
+  if(/^Grande Vitória$|\(Grande Vitória\)/.test(ab))return esr("met");
+  if(/Espírito Santo|Estadual|[Nn]acional|Sistema Unimed|Produto regional \(ES\)|norte, região serrana e sul/.test(ab))return all;
+  if(/^Sul do ES/.test(ab))return esr("lsul","csul","capa","sser");
+  if(/[Nn]orte/.test(ab))return esr("rdoce","coeste","nord","noro");
+  const l=ab.replace(/^[^:]*:/,"").split(/,| e /).map(x=>x.trim()).filter(x=>all.includes(x));
+  return l.length?l:null;
+}
 function cobertura(p){
   const o=OPS[p.op].oper, n=munsFor(p).length, nac=p.nacional||/Nacional|Vitoriamed/.test(p.name);
   if(todoES(p))return {txt:`Atende em todo o Espírito Santo: ${n} cidades com hospital da rede Unimed Vitória e as demais pela rede das outras Unimeds do estado (Sistema Unimed).`+(nac?" Fora do ES, o plano atende em todo o Brasil.":" Urgência e emergência em todo o Brasil pelo Sistema Unimed.")};
+  const ar=areaAtend(p);
+  if(ar){ const tudo=ar.length>=ESMUN.length, pre=(tudo?"Atende em todo o Espírito Santo":`Área de atendimento: ${ar.length} cidades do Espírito Santo`)+(n?`, ${n} delas com hospital credenciado.`:"."); const suf=nac?" Fora do ES, o plano atende em todo o Brasil.":((o==="uv"||o==="unc")&&p.ac!=="AMB")?" Urgência e emergência em todo o Brasil pelo Sistema Unimed.":""; return {txt:pre+suf}; }
   const base=n?`${n} ${n===1?"cidade":"cidades"} do Espírito Santo com hospital credenciado.`:"A operadora não informou a rede hospitalar no informe; consulte seu corretor.";
   if(nac)return {txt:base+" Fora do ES, o plano atende em todo o Brasil."};
   if((o==="uv"||o==="unc")&&p.ac!=="AMB")return {txt:base+" Urgência e emergência em todo o Brasil pelo Sistema Unimed."};
@@ -990,8 +1006,8 @@ function cobertura(p){
 }
 function drawMaps(){
   document.querySelectorAll("[data-map]").forEach(el=>{
-    const p=PLANS[+el.dataset.map],m=munsFor(p),tes=todoES(p);
-    el.innerHTML=`<svg viewBox="-4 -4 375 608" role="img" aria-label="Mapa do Espírito Santo com as cidades que têm hospital credenciado no plano">${ESMUN.map(([nm,d])=>`<path d="${d}" class="${m.includes(nm)?"mun-on":tes?"mun-uni":"mun"}"><title>${esc(nm)}${m.includes(nm)?" · hospital credenciado":tes?" · atendido pelo Sistema Unimed":""}</title></path>`).join("")}</svg>`;
+    const p=PLANS[+el.dataset.map],m=munsFor(p),ar=areaAtend(p)||[],tes=ar.length>0;
+    el.innerHTML=`<svg viewBox="-4 -4 375 608" role="img" aria-label="Mapa do Espírito Santo com as cidades que têm hospital credenciado no plano">${ESMUN.map(([nm,d])=>`<path d="${d}" class="${m.includes(nm)?"mun-on":ar.includes(nm)?"mun-uni":"mun"}"><title>${esc(nm)}${m.includes(nm)?" · hospital credenciado":ar.includes(nm)?" · área de atendimento":""}</title></path>`).join("")}</svg>`;
   });
 }
 
@@ -1573,11 +1589,11 @@ function renderClient(q){
         <div class="pcard-sec"><h4>Valor por beneficiário</h4>
           <table class="bk num">${qt.lines.map(l=>`<tr><td>${l.n>1?l.n+" vidas · ":""}${l.label}${l.age!==undefined?` <span class="grp">(faixa ${faixaLbl(l.age,p.f)})</span>`:""}${l.n>1?`<br><span class="grp">${brl(l.v)} cada</span>`:""}</td><td>${brl(l.v*l.n)}</td></tr>`).join("")}</table>
         </div>
-        <div class="pcard-sec"><h4>${todoES(p)?"Cidades atendidas no Espírito Santo":"Cidades com hospital credenciado"}</h4>
+        <div class="pcard-sec"><h4>${areaAtend(p)?"Área de atendimento no Espírito Santo":"Cidades com hospital credenciado"}</h4>
           <div class="covwrap"><div class="maps" data-map="${p.i}"></div>
           <div><p class="info" style="margin-top:0">${esc(cobertura(p).txt)}</p>
-          <div class="legend">${todoES(p)?`<span><i class="k full"></i>Hospital da rede Unimed Vitória</span><span><i class="k uni"></i>Atendido pelas outras Unimeds do ES</span>`:`<span><i class="k full"></i>Cidade com hospital credenciado</span><span><i class="k off"></i>Sem hospital credenciado</span>`}</div>
-          <p class="info cities">${esc(munsFor(p).slice().sort((a,b)=>a.localeCompare(b,"pt-BR")).join(", "))}</p></div></div>
+          <div class="legend">${todoES(p)?`<span><i class="k full"></i>Hospital da rede Unimed Vitória</span><span><i class="k uni"></i>Atendido pelas outras Unimeds do ES</span>`:areaAtend(p)?`<span><i class="k full"></i>Cidade com hospital credenciado</span><span><i class="k uni"></i>Área de atendimento</span><span><i class="k off"></i>Fora da área</span>`:`<span><i class="k full"></i>Cidade com hospital credenciado</span><span><i class="k off"></i>Sem hospital credenciado</span>`}</div>
+          <p class="info cities">${areaAtend(p)&&munsFor(p).length?"Com hospital: ":""}${esc(munsFor(p).slice().sort((a,b)=>a.localeCompare(b,"pt-BR")).join(", "))}</p></div></div>
         </div>
         <div class="pcard-sec"><h4>Hospitais na Grande Vitória</h4>
           ${!cities.length?`<p class="info">Rede própria e credenciada da operadora; consulte a lista no guia médico.</p>`:gv.length?`<ul class="hl">${gv.flatMap(([,hs])=>hs).map(li).join("")}</ul>`:`<p class="info">Sem hospitais na Grande Vitória nesta rede.</p>`}
