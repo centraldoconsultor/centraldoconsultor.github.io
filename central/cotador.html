@@ -882,6 +882,8 @@ Object.assign(R,{
 PLANS.forEach(p=>{if(OPS[p.op].oper!=="uv")return;const n=p.name;
   p.rede=/Personal Ambulatorial/.test(n)?"uvAmb":/Personal Smart/.test(n)?"uvSmart":/Perfil Regional/.test(n)?"uvPerfil":/Participativo Estadual/.test(n)?"uvEst":/UniClassic/.test(n)?"uvpf":"uvNac";
   if(p.nota&&/guia médico/.test(p.nota))p.nota="";});
+/* 02/12/2026 17h (Diego): TODOS os ambulatoriais = R$ 124,80 até 43 anos e R$ 168,43 a partir de 44 */
+PLANS.forEach(p=>{ if(p.ac==="AMB") p.p=p.f===10?b3(124.80,168.43,168.43):[124.80,168.43,168.43]; });
 /* 02/12/2026: Bluzz Senior não recebe "Copart. Total/Parcial" no nome (Care Sênior é sem copart; Care Plus e Executivo têm a copart do informe) */
 PLANS.forEach((p,i)=>{p.i=i;if(OPS[p.op].oper==="blz"&&p.op!=="bzs")p.cpt=["blz:g1p","blz:g2p","blz:acep","ezb:g3p","ezb:g4p","ezb:emp","unb:emp"].includes(p.grp)?"p":"t"});
 const pname=p=>p.name+(p.cpt?(p.cpt==="t"?" · Copart. Total":" · Copart. Parcial"):"");
