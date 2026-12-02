@@ -189,6 +189,8 @@ details.more[open] summary::before{content:"– "}
 .maps svg{width:100%;height:auto;display:block;background:var(--sand);border-radius:10px;padding:8px}
 .maps .mun{fill:#E7E0CF;stroke:#fff;stroke-width:.8}
 .maps .mun-on{fill:var(--gold);stroke:#fff;stroke-width:.8}
+.maps .mun-uni{fill:#E3CC93;stroke:#fff;stroke-width:.8}
+.legend .k.uni{background:#E3CC93}
 .maps path:hover{fill:var(--navy-3)}
 .legend .k.off{background:#E7E0CF}
 .cities{font-size:12px}
@@ -976,8 +978,11 @@ function areaFor(p){
   if(OPS[p.op].oper==="uv")return /Personal/.test(p.name)?UNI_MUN.personal:/Perfil/.test(p.name)?UNI_MUN.regional:UNI_MUN.estadual;
   return [...new Set(rede(p).map(h=>h.cidade))];
 }
+/* 02/12/2026 (Diego): Unimed Vitória Nacional, Vitoriamed e Estadual atendem todo o ES pelo Sistema Unimed */
+function todoES(p){ return OPS[p.op].oper==="uv"&&/Nacional|Vitoriamed|Estadual/.test(p.name); }
 function cobertura(p){
   const o=OPS[p.op].oper, n=munsFor(p).length, nac=p.nacional||/Nacional|Vitoriamed/.test(p.name);
+  if(todoES(p))return {txt:`Atende em todo o Espírito Santo: ${n} cidades com hospital da rede Unimed Vitória e as demais pela rede das outras Unimeds do estado (Sistema Unimed).`+(nac?" Fora do ES, o plano atende em todo o Brasil.":" Urgência e emergência em todo o Brasil pelo Sistema Unimed.")};
   const base=n?`${n} ${n===1?"cidade":"cidades"} do Espírito Santo com hospital credenciado.`:"A operadora não informou a rede hospitalar no informe; consulte seu corretor.";
   if(nac)return {txt:base+" Fora do ES, o plano atende em todo o Brasil."};
   if((o==="uv"||o==="unc")&&p.ac!=="AMB")return {txt:base+" Urgência e emergência em todo o Brasil pelo Sistema Unimed."};
@@ -985,8 +990,8 @@ function cobertura(p){
 }
 function drawMaps(){
   document.querySelectorAll("[data-map]").forEach(el=>{
-    const p=PLANS[+el.dataset.map],m=munsFor(p);
-    el.innerHTML=`<svg viewBox="-4 -4 375 608" role="img" aria-label="Mapa do Espírito Santo com as cidades que têm hospital credenciado no plano">${ESMUN.map(([nm,d])=>`<path d="${d}" class="${m.includes(nm)?"mun-on":"mun"}"><title>${esc(nm)}${m.includes(nm)?" · hospital credenciado":""}</title></path>`).join("")}</svg>`;
+    const p=PLANS[+el.dataset.map],m=munsFor(p),tes=todoES(p);
+    el.innerHTML=`<svg viewBox="-4 -4 375 608" role="img" aria-label="Mapa do Espírito Santo com as cidades que têm hospital credenciado no plano">${ESMUN.map(([nm,d])=>`<path d="${d}" class="${m.includes(nm)?"mun-on":tes?"mun-uni":"mun"}"><title>${esc(nm)}${m.includes(nm)?" · hospital credenciado":tes?" · atendido pelo Sistema Unimed":""}</title></path>`).join("")}</svg>`;
   });
 }
 
@@ -1568,10 +1573,10 @@ function renderClient(q){
         <div class="pcard-sec"><h4>Valor por beneficiário</h4>
           <table class="bk num">${qt.lines.map(l=>`<tr><td>${l.n>1?l.n+" vidas · ":""}${l.label}${l.age!==undefined?` <span class="grp">(faixa ${faixaLbl(l.age,p.f)})</span>`:""}${l.n>1?`<br><span class="grp">${brl(l.v)} cada</span>`:""}</td><td>${brl(l.v*l.n)}</td></tr>`).join("")}</table>
         </div>
-        <div class="pcard-sec"><h4>Cidades com hospital credenciado</h4>
+        <div class="pcard-sec"><h4>${todoES(p)?"Cidades atendidas no Espírito Santo":"Cidades com hospital credenciado"}</h4>
           <div class="covwrap"><div class="maps" data-map="${p.i}"></div>
           <div><p class="info" style="margin-top:0">${esc(cobertura(p).txt)}</p>
-          <div class="legend"><span><i class="k full"></i>Cidade com hospital credenciado</span><span><i class="k off"></i>Sem hospital credenciado</span></div>
+          <div class="legend">${todoES(p)?`<span><i class="k full"></i>Hospital da rede Unimed Vitória</span><span><i class="k uni"></i>Atendido pelas outras Unimeds do ES</span>`:`<span><i class="k full"></i>Cidade com hospital credenciado</span><span><i class="k off"></i>Sem hospital credenciado</span>`}</div>
           <p class="info cities">${esc(munsFor(p).slice().sort((a,b)=>a.localeCompare(b,"pt-BR")).join(", "))}</p></div></div>
         </div>
         <div class="pcard-sec"><h4>Hospitais na Grande Vitória</h4>
