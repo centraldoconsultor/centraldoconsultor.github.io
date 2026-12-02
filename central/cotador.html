@@ -1658,13 +1658,22 @@ async function checkGuard(){
   if(GUARD_OK===null){const u=await window.__R.use("user");GUARD_OK=!!(u&&((await u.isOwner())||(await u.canEdit())))}
   if(!GUARD_OK&&!parseHash(location.hash))renderGuard();
 }
+/* 02/12: o link curto não depende só da biblioteca externa (jsdelivr). Se ela falhar ou demorar (celular antigo, operadora, bloqueador), busca a proposta direto no banco. */
+const PROP_RPC="https://tqhrjivlfpexmhkwakwl.supabase.co/rest/v1/rpc/ler_proposta",PROP_KEY="sb_publishable_vI455mCunOwgHkEaPra01w_05Ynugib";
+const ateSeg=(p,ms)=>Promise.race([p,new Promise(r=>setTimeout(()=>r(null),ms))]);
+async function lerCurto(code){
+  try{const db=await ateSeg(sharedDB(),5000);if(db){const sn=await ateSeg(db.doc("propostas/"+code).get(),5000);if(sn&&sn.exists){const d=sn.data();if(d&&d.h)return d}}}catch(e){}
+  for(let i=0;i<2;i++){try{const r=await fetch(PROP_RPC,{method:"POST",headers:{apikey:PROP_KEY,"Content-Type":"application/json"},body:JSON.stringify({codigo:code})});if(r.ok){const d=await r.json();if(d&&d.h)return d}}catch(e){}}
+  return null;
+}
 async function openShort(code){
   app.innerHTML=`<main class="wrap prop-body"><div class="empty">Carregando sua proposta…</div></main>`;
   let h=null;
-  try{const db=await sharedDB();if(db){const sn=await db.doc("propostas/"+code).get();if(sn.exists){h=sn.data().h;window.__FOTO_PROP=sn.data().f||null}}}catch(e){}
+  try{const d=await lerCurto(code);if(d){h=d.h;window.__FOTO_PROP=d.f||null}}catch(e){}
   const q=h?parseHash("#"+h):null;
   if(q&&beneCount(q.B)){renderClient(q);avisarVisto(code,q.cliente)}else renderGuard();
 }
+
 /* avisa o consultor quando o cliente abre o link (funcao visto) */
 function avisarVisto(code,cliente){
   try{if(sessionStorage.getItem("cot-corretor")==="1"||sessionStorage.getItem("cot-preview")==="1")return}catch(e){}
