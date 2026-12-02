@@ -983,7 +983,8 @@ function todoES(p){ return OPS[p.op].oper==="uv"&&/Nacional|Vitoriamed|Estadual/
 /* 02/12/2026 (Diego): o mapa mostra a ÁREA DE ATENDIMENTO do plano (não só as cidades com hospital). Microrregiões oficiais do ES. */
 const ESREG={met:"Cariacica,Fundão,Guarapari,Serra,Viana,Vila Velha,Vitória",cser:"Itaguaçu,Itarana,Santa Leopoldina,Santa Maria de Jetibá,Santa Teresa",sser:"Afonso Cláudio,Brejetuba,Conceição do Castelo,Domingos Martins,Laranja da Terra,Marechal Floriano,Venda Nova do Imigrante",lsul:"Alfredo Chaves,Anchieta,Iconha,Itapemirim,Marataízes,Piúma,Presidente Kennedy,Rio Novo do Sul",csul:"Apiacá,Atilio Vivacqua,Cachoeiro de Itapemirim,Castelo,Jerônimo Monteiro,Mimoso do Sul,Muqui,Vargem Alta",capa:"Alegre,Bom Jesus do Norte,Divino de São Lourenço,Dores do Rio Preto,Guaçuí,Ibatiba,Ibitirama,Irupi,Iúna,Muniz Freire,São José do Calçado",rdoce:"Aracruz,Ibiraçu,João Neiva,Linhares,Rio Bananal,Sooretama",coeste:"Alto Rio Novo,Baixo Guandu,Colatina,Governador Lindenberg,Marilândia,Pancas,São Domingos do Norte,São Gabriel da Palha,São Roque do Canaã,Vila Valério",nord:"Boa Esperança,Conceição da Barra,Jaguaré,Montanha,Mucurici,Pedro Canário,Pinheiros,Ponto Belo,São Mateus",noro:"Água Doce do Norte,Águia Branca,Barra de São Francisco,Ecoporanga,Mantenópolis,Nova Venécia,Vila Pavão"};
 const esr=(...k)=>k.flatMap(x=>ESREG[x].split(","));
-function areaAtend(p){
+function areaAtend(p){ const a=areaBase(p); return a?[...new Set([...a,...munsFor(p)])]:null; } /* cidade com hospital credenciado também é área atendida */
+function areaBase(p){
   const ab=String(p.ab||""), all=ESMUN.map(x=>x[0]);
   if(todoES(p))return all;
   if(OPS[p.op].oper==="uv")return areaFor(p);
