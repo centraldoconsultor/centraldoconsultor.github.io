@@ -880,7 +880,8 @@ Object.assign(R,{
 PLANS.forEach(p=>{if(OPS[p.op].oper!=="uv")return;const n=p.name;
   p.rede=/Personal Ambulatorial/.test(n)?"uvAmb":/Personal Smart/.test(n)?"uvSmart":/Perfil Regional/.test(n)?"uvPerfil":/Participativo Estadual/.test(n)?"uvEst":/UniClassic/.test(n)?"uvpf":"uvNac";
   if(p.nota&&/guia médico/.test(p.nota))p.nota="";});
-PLANS.forEach((p,i)=>{p.i=i;if(OPS[p.op].oper==="blz")p.cpt=["blz:g1p","blz:g2p","blz:acep","ezb:g3p","ezb:g4p","ezb:emp","unb:emp"].includes(p.grp)?"p":"t"});
+/* 02/12/2026: Bluzz Senior não recebe "Copart. Total/Parcial" no nome (Care Sênior é sem copart; Care Plus e Executivo têm a copart do informe) */
+PLANS.forEach((p,i)=>{p.i=i;if(OPS[p.op].oper==="blz"&&p.op!=="bzs")p.cpt=["blz:g1p","blz:g2p","blz:acep","ezb:g3p","ezb:g4p","ezb:emp","unb:emp"].includes(p.grp)?"p":"t"});
 const pname=p=>p.name+(p.cpt?(p.cpt==="t"?" · Copart. Total":" · Copart. Parcial"):"");
 
 /* Mapa do ES: malha municipal (IBGE), simplificada. viewBox 0 0 367 600 */
